@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PromptForge</title>
+<style>
+  :root{
+    --bg:#0c0e12; --bg2:#111419; --card:#151920; --card2:#1a1f27;
+    --line:#242a34; --line2:#2f3644;
+    --fg:#e6eaf2; --fg2:#9aa4b6; --fg3:#66707f;
+    --accent:#7c9cff; --accent2:#5b7ff0; --ok:#3ddc97; --warn:#f2b544; --err:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--fg);
+    font:14px/1.6 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+    overflow:hidden;
+  }
+  button{font-family:inherit;font-size:13px;cursor:pointer;border-radius:8px;border:1px solid var(--line2);
+    background:var(--card2);color:var(--fg);padding:8px 14px;transition:.15s}
+  button:hover{background:#232a35;border-color:#3b4454}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  button.primary{background:linear-gradient(180deg,#6f8cf5,#4f6fe0);border-color:#4f6fe0;color:#fff;font-weight:600}
+  button.primary:hover{filter:brightness(1.08)}
+  button.ghost{background:transparent;border-color:transparent;color:var(--fg2)}
+  button.ghost:hover{background:var(--card2);color:var(--fg)}
+  textarea,select,input{font-family:inherit;font-size:14px;color:var(--fg);background:var(--bg2);
+    border:1px solid var(--line);border-radius:10px;outline:none;transition:.15s}
+  textarea:focus,select:focus,input:focus{border-color:#3f4c66;background:#0f1218}
+  ::selection{background:#33507d}
+
+  .app{display:flex;height:100vh}
+
+  /* ---------- 侧栏 ---------- */
+  aside{width:236px;flex:0 0 236px;background:var(--bg2);border-right:1px solid var(--line);
+    display:flex;flex-direction:column;overflow:hidden}
+  .brand{display:flex;align-items:center;gap:9px;padding:18px 16px 14px}
+  .logo{width:26px;height:26px;border-radius:7px;background:linear-gradient(140deg,#7c9cff,#a06bff);
+    display:grid;place-items:center;font-size:14px;color:#fff;flex:0 0 auto}
+  .brand b{font-size:14.5px;letter-spacing:.3px;font-weight:650}
+  .brand span{font-size:10.5px;color:var(--fg3);margin-left:auto}
+  .side-actions{display:flex;gap:6px;padding:0 12px 12px}
+  .side-actions button{flex:1;padding:8px 0;font-size:12.5px}
+  .proj-list{flex:1;overflow-y:auto;padding:2px 8px 10px}
+  .proj{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:9px;cursor:pointer;
+    color:var(--fg2);border:1px solid transparent;margin-bottom:2px}
+  .proj:hover{background:#171c24;color:var(--fg)}
+  .proj.on{background:#1b2230;border-color:#2c3a55;color:#fff}
+  .proj .dot{width:6px;height:6px;border-radius:50%;background:#39404d;flex:0 0 auto}
+  .proj.on .dot{background:var(--accent)}
+  .proj .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+  .proj .del{opacity:0;font-size:15px;color:var(--fg3);padding:0 2px;line-height:1}
+  .proj:hover .del{opacity:1}
+  .proj .del:hover{color:var(--err)}
+  .side-foot{padding:10px 16px;border-top:1px solid var(--line);font-size:11px;color:var(--fg3)}
+
+  /* ---------- 主区 ---------- */
+  main{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+  header{display:flex;align-items:center;gap:8px;padding:0 18px;height:54px;border-bottom:1px solid var(--line);
+    flex:0 0 auto;background:rgba(12,14,18,.7);backdrop-filter:blur(8px)}
+  .tabs{display:flex;gap:2px;background:#141821;padding:3px;border-radius:9px;border:1px solid var(--line)}
+  .tabs button{background:transparent;border:none;padding:6px 14px;font-size:12.5px;color:var(--fg2);border-radius:6px}
+  .tabs button.on{background:#232c3b;color:#fff}
+  .head-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .proj-title{font-size:12.5px;color:var(--fg3);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  .panel{flex:1;display:flex;flex-direction:column;padding:18px;gap:14px;overflow:hidden}
+  .panel[hidden]{display:none}
+
+  /* 命令框 */
+  .cmd{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:4px 4px 10px;
+    display:flex;flex-direction:column;flex:0 0 auto}
+  .cmd textarea{width:100%;background:transparent;border:none;resize:none;padding:14px 14px 6px;
+    font-size:15px;line-height:1.65;min-height:74px;max-height:190px}
+  .cmd textarea:focus{background:transparent;border:none}
+  .cmd-row{display:flex;align-items:center;gap:8px;padding:0 8px}
+  .cmd-row select{padding:6px 9px;font-size:12.5px;border-radius:8px;color:var(--fg2)}
+  .cmd-row .spacer{flex:1}
+  .hint{font-size:11.5px;color:var(--fg3)}
+  #go{min-width:104px;padding:9px 18px}
+
+  /* 输出 */
+  .out{flex:1;background:var(--card);border:1px solid var(--line);border-radius:13px;
+    display:flex;flex-direction:column;overflow:hidden;min-height:0}
+  .out-head{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-bottom:1px solid var(--line);
+    flex:0 0 auto}
+  .out-head b{font-size:12.5px;font-weight:600;color:var(--fg2);letter-spacing:.4px}
+  .meta{font-size:11.5px;color:var(--fg3);display:flex;gap:10px;align-items:center}
+  .meta .tag{background:#1d2531;border:1px solid #2a3547;color:#8f9bb0;padding:1px 7px;border-radius:20px;font-size:10.5px}
+  .out-head .right{margin-left:auto;display:flex;gap:6px}
+  .out-body{flex:1;overflow:auto;padding:18px 20px;min-height:0}
+  .out-body pre{margin:0;font-family:inherit;font-size:14.5px;line-height:1.85;white-space:pre-wrap;
+    word-break:break-word;color:#dfe5f0}
+  .empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    color:var(--fg3);gap:10px;font-size:13px;text-align:center;line-height:2}
+  .empty .big{font-size:26px;opacity:.5}
+  .kbd{display:inline-block;background:#1b212b;border:1px solid var(--line2);border-bottom-width:2px;
+    border-radius:5px;padding:1px 6px;font-size:11px;color:var(--fg2)}
+
+  /* 背景面板 */
+  .bg-toolbar{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+  .bg-toolbar .info{font-size:12px;color:var(--fg3);margin-left:auto}
+  .bg-wrap{flex:1;min-height:0;background:var(--card);border:1px solid var(--line);border-radius:13px;
+    display:flex;flex-direction:column;overflow:hidden}
+  .bg-wrap .bar{padding:9px 14px;border-bottom:1px solid var(--line);font-size:12px;color:var(--fg3);
+    display:flex;align-items:center;gap:8px}
+  .bg-wrap .bar .dirty{color:var(--warn);font-size:11.5px}
+  .bg-wrap textarea{flex:1;border:none;border-radius:0;background:transparent;resize:none;
+    padding:16px 18px;font-size:13.6px;line-height:1.85;font-family:ui-monospace,"Cascadia Code",Consolas,
+    "Microsoft YaHei",monospace}
+  .bg-wrap textarea:focus{background:transparent}
+
+  /* toast */
+  #toast{position:fixed;bottom:26px;left:50%;transform:translate(-50%,14px);background:#202836;
+    border:1px solid #33405a;color:#e8edf7;padding:9px 18px;border-radius:9px;font-size:13px;
+    opacity:0;pointer-events:none;transition:.22s;z-index:99;box-shadow:0 8px 28px rgba(0,0,0,.45)}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  #toast.err{border-color:#5c2b2b;background:#2a1a1c;color:#ffb4b4}
+
+  /* modal */
+  .mask{position:fixed;inset:0;background:rgba(4,6,9,.66);backdrop-filter:blur(3px);
+    display:none;align-items:center;justify-content:center;z-index:100}
+  .mask.show{display:flex}
+  .modal{width:440px;background:var(--card);border:1px solid var(--line2);border-radius:14px;
+    padding:22px 22px 18px;box-shadow:0 24px 70px rgba(0,0,0,.6)}
+  .modal h3{margin:0 0 4px;font-size:15px;font-weight:650}
+  .modal p.sub{margin:0 0 16px;font-size:12px;color:var(--fg3);line-height:1.7}
+  .field{margin-bottom:13px}
+  .field label{display:block;font-size:12px;color:var(--fg2);margin-bottom:6px}
+  .field input{width:100%;padding:9px 11px;font-size:13px}
+  .modal-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;align-items:center}
+  .modal-foot .left{margin-right:auto;font-size:11.5px;color:var(--fg3)}
+  .spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.28);
+    border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .status-ok{color:var(--ok)} .status-err{color:var(--err)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand">
+      <div class="logo">⚡</div>
+      <b>PromptForge</b>
+      <span>v1.0</span>
+    </div>
+    <div class="side-actions">
+      <button id="btnNew">＋ 新建工程</button>
+    </div>
+    <div class="proj-list" id="projList"></div>
+    <div class="side-foot" id="footInfo">本地存储 · 未选择工程</div>
+  </aside>
+
+  <main>
+    <header>
+      <div class="tabs">
+        <button id="tabConvert" class="on">转换</button>
+        <button id="tabBg">项目背景 .md</button>
+      </div>
+      <div class="head-right">
+        <span class="proj-title" id="curName"></span>
+        <button class="ghost" id="btnSettings">设置</button>
+      </div>
+    </header>
+
+    <!-- 转换 -->
+    <section class="panel" id="panelConvert">
+      <div class="cmd">
+        <textarea id="cmdInput" placeholder="说一句话，比如：给卧室加一个能互动的衣柜，打开后有吱呀声和一股冷风"></textarea>
+        <div class="cmd-row">
+          <select id="selStyle" title="输出提示词的长度档位">
+            <option value="tiny">极简 ≤250字</option>
+            <option value="lean" selected>精简 ≤450字</option>
+            <option value="full">完整 ≤900字</option>
+          </select>
+          <select id="selTask" title="任务类型（影响约束段写法）">
+            <option value="auto" selected>自动判断</option>
+            <option value="code">写代码</option>
+            <option value="design">设计/美术</option>
+            <option value="writing">文档/文案</option>
+            <option value="ops">流程/操作</option>
+          </select>
+          <span class="spacer"></span>
+          <span class="hint">Ctrl + Enter</span>
+          <button class="primary" id="go">转换</button>
+        </div>
+      </div>
+
+      <div class="out">
+        <div class="out-head">
+          <b>专属提示词</b>
+          <div class="meta" id="outMeta"></div>
+          <div class="right">
+            <button id="btnCopy" disabled>复制</button>
+            <button id="btnAgain" disabled class="ghost">重来</button>
+          </div>
+        </div>
+        <div class="out-body" id="outBody">
+          <div class="empty" id="outEmpty">
+            <div class="big">⌘</div>
+            <div>输入一句命令 → 点「转换」<br>
+              <span style="font-size:12px">会结合当前工程的背景，补成一条信息完整的提示词</span>
+            </div>
+          </div>
+          <pre id="outText" hidden></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- 背景 -->
+    <section class="panel" id="panelBg" hidden>
+      <div class="bg-toolbar">
+        <button id="btnImport">导入 .md</button>
+        <button id="btnSaveBg" class="primary">保存</button>
+        <input type="file" id="fileInput" accept=".md,.markdown,.txt" hidden>
+        <span class="info" id="bgInfo"></span>
+      </div>
+      <div class="bg-wrap">
+        <div class="bar">
+          <span>放在这里：我是谁 / 项目在做什么 / 技术栈 / 已有的约定和禁区</span>
+          <span class="dirty" id="dirtyFlag" hidden>● 未保存</span>
+        </div>
+        <textarea id="bgInput" spellcheck="false" placeholder="# 项目背景
+
+## 我在做什么
+（一句话说明项目）
+
+## 技术栈 / 环境
+（版本、工具、目录结构）
+
+## 已经定下来的约定
+（命名、风格、不能动的东西）
+
+## 现在做到哪了
+（进度、已有的坑）
+
+## 我的偏好
+（说话习惯、要什么风格、讨厌什么样的输出）"></textarea>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="toast"></div>
+
+<!-- 新建工程 -->
+<div class="mask" id="maskNew">
+  <div class="modal">
+    <h3>新建工程</h3>
+    <p class="sub">一个工程 = 一份背景 md。之后转换时会读它。</p>
+    <div class="field">
+      <label>工程名称</label>
+      <input id="newName" placeholder="比如：恐怖游戏 / 毕业论文 / 电商改版">
+    </div>
+    <div class="modal-foot">
+      <button class="ghost" data-close>取消</button>
+      <button class="primary" id="btnCreate">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- 设置 -->
+<div class="mask" id="maskSet">
+  <div class="modal">
+    <h3>设置</h3>
+    <p class="sub">兼容 OpenAI 接口格式。填一次就行，存在本机 data/config.json。</p>
+    <div class="field">
+      <label>接口地址 Base URL</label>
+      <input id="setUrl" placeholder="https://api.deepseek.com/v1">
+    </div>
+    <div class="field">
+      <label>模型</label>
+      <input id="setModel" placeholder="deepseek-chat">
+    </div>
+    <div class="field">
+      <label>API Key <span id="keyState" style="color:var(--fg3)"></span></label>
+      <input id="setKey" type="password" placeholder="sk-...">
+    </div>
+    <div class="modal-foot">
+      <span class="left" id="setStatus"></span>
+      <button class="ghost" data-close>关闭</button>
+      <button id="btnTest">测试</button>
+      <button class="primary" id="btnSaveSet">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const state = { projects: [], current: null, bg: "", dirty: false, lastPrompt: "" };
+
+function toast(msg, isErr){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'show' + (isErr ? ' err' : '');
+  clearTimeout(t._t);
+  t._t = setTimeout(()=> t.className = '', isErr ? 4200 : 2000);
+}
+
+async function api(path, body){
+  const opt = body === undefined ? {} : {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
+  };
+  const r = await fetch(path, opt);
+  const j = await r.json().catch(()=>({ok:false,error:'返回格式错误'}));
+  if (!j.ok) throw new Error(j.error || '请求失败');
+  return j.data;
+}
+
+/* ---------------- 工程列表 ---------------- */
+function renderList(){
+  const box = $('#projList');
+  box.innerHTML = '';
+  if (!state.projects.length){
+    box.innerHTML = '<div style="padding:14px 12px;font-size:12px;color:var(--fg3);line-height:1.9">还没有工程。<br>点上面「新建工程」开始。</div>';
+    return;
+  }
+  state.projects.forEach(p=>{
+    const d = document.createElement('div');
+    d.className = 'proj' + (state.current && state.current.id === p.id ? ' on' : '');
+    d.innerHTML = '<span class="dot"></span><span class="nm"></span><span class="del">×</span>';
+    d.querySelector('.nm').textContent = p.name;
+    d.onclick = () => selectProject(p.id);
+    d.querySelector('.del').onclick = e => { e.stopPropagation(); delProject(p); };
+    box.appendChild(d);
+  });
+}
+
+async function selectProject(id){
+  if (state.current && state.current.id === id) return;
+  await flushBg(true);
+  const d = await api('/api/projects/content?id=' + encodeURIComponent(id));
+  state.current = d.project;
+  state.bg = d.content || '';
+  $('#bgInput').value = state.bg;
+  $('#curName').textContent = d.project.name;
+  $('#dirtyFlag').hidden = true;
+  state.dirty = false;
+  localStorage.setItem('pf.current', id);
+  renderList();
+  updateBgInfo();
+  $('#footInfo').textContent = '本地存储 · ' + state.projects.length + ' 个工程';
+}
+
+async function delProject(p){
+  if (!confirm('删除工程「' + p.name + '」？md 文件会一起删掉。')) return;
+  await api('/api/projects/delete', { id: p.id });
+  state.projects = state.projects.filter(x => x.id !== p.id);
+  if (state.current && state.current.id === p.id){
+    state.current = null; state.bg=''; $('#bgInput').value=''; $('#curName').textContent='';
+  }
+  localStorage.removeItem('pf.current');
+  renderList();
+  toast('已删除');
+}
+
+/* ---------------- 背景保存 ---------------- */
+function updateBgInfo(){
+  const n = $('#bgInput').value.length;
+  $('#bgInfo').textContent = n ? (n + ' 字符') : '还没有背景内容';
+}
+
+function markDirty(){
+  state.dirty = true;
+  $('#dirtyFlag').hidden = false;
+  updateBgInfo();
+  scheduleSave();
+}
+
+let saveTimer = null;
+function scheduleSave(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(()=> flushBg(true), 900);
+}
+
+async function flushBg(silent){
+  clearTimeout(saveTimer);
+  if (!state.current || !state.dirty) return;
+  const content = $('#bgInput').value;
+  // 自动保存时，若把已有内容清空了，先不覆盖，避免误操作直接把背景抹掉
+  if (silent && !content.trim() && (state.bg || '').trim()){
+    $('#dirtyFlag').hidden = false;
+    toast('背景已被清空，自动保存已暂停；确认要清空请点「保存」', true);
+    return;
+  }
+  try{
+    await api('/api/projects/save', { id: state.current.id, content });
+    state.bg = content; state.dirty = false;
+    $('#dirtyFlag').hidden = true;
+    if (!silent) toast('已保存');
+  }catch(e){ toast('保存失败：' + e.message, true); }
+}
+
+/* ---------------- 转换 ---------------- */
+async function convert(){
+  const cmd = $('#cmdInput').value.trim();
+  if (!cmd) { toast('先输入一句命令', true); $('#cmdInput').focus(); return; }
+  if (!state.current || !$('#bgInput').value.trim()){
+    toast('缺少项目背景，这次结果会比较通用');
+  }
+  if (state.current) await flushBg(true);
+  const btn = $('#go');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> 转换中';
+  $('#outMeta').innerHTML = '';
+  try{
+    const d = await api('/api/convert', {
+      command: cmd,
+      projectId: state.current ? state.current.id : '',
+      background: state.bg,
+      style: $('#selStyle').value,
+      taskType: $('#selTask').value
+    });
+    state.lastPrompt = d.prompt;
+    $('#outEmpty').hidden = true;
+    const pre = $('#outText');
+    pre.hidden = false;
+    pre.textContent = d.prompt;
+    const u = d.usage || {};
+    const parts = [];
+    if (u.total_tokens) parts.push('<span class="tag">' + u.total_tokens + ' tokens</span>');
+    parts.push('<span>' + d.prompt.length + ' 字</span>');
+    if (d.elapsed) parts.push('<span>' + d.elapsed + 's</span>');
+    if (d.truncated) parts.push('<span class="tag">背景过长已截断</span>');
+    $('#outMeta').innerHTML = parts.join('');
+    $('#btnCopy').disabled = false;
+    $('#btnAgain').disabled = false;
+  }catch(e){
+    toast(e.message, true);
+    $('#outMeta').innerHTML = '<span class="status-err">失败</span>';
+  }finally{
+    btn.disabled = false;
+    btn.textContent = '转换';
+  }
+}
+
+async function copyOut(){
+  if (!state.lastPrompt) return;
+  try{
+    await navigator.clipboard.writeText(state.lastPrompt);
+    toast('已复制，去粘贴吧');
+  }catch(e){
+    const ta = document.createElement('textarea');
+    ta.value = state.lastPrompt; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove();
+    toast('已复制');
+  }
+}
+
+/* ---------------- 设置 ---------------- */
+function openSettings(){
+  $('#setUrl').value = S.settings.baseUrl || '';
+  $('#setModel').value = S.settings.model || '';
+  $('#setKey').value = '';
+  $('#keyState').textContent = S.settings.hasKey ? '（已保存 ···' + S.settings.keyTail + '）' : '（还没填）';
+  $('#setStatus').textContent = '';
+  $('#maskSet').classList.add('show');
+}
+
+async function saveSettings(){
+  const body = {
+    baseUrl: $('#setUrl').value.trim(),
+    model: $('#setModel').value.trim()
+  };
+  const k = $('#setKey').value.trim();
+  if (k) body.apiKey = k;
+  try{
+    S.settings = await api('/api/settings', body);
+    $('#keyState').textContent = S.settings.hasKey ? '（已保存 ···' + S.settings.keyTail + '）' : '（还没填）';
+    $('#setKey').value = '';
+    toast('设置已保存');
+  }catch(e){ toast('保存失败：' + e.message, true); }
+}
+
+async function testConn(){
+  if ($('#setKey').value.trim() || $('#setUrl').value.trim() !== S.settings.baseUrl) await saveSettings();
+  const st = $('#setStatus');
+  st.className = 'left'; st.textContent = '连接中…';
+  try{
+    const d = await api('/api/test', {});
+    st.className = 'left status-ok';
+    st.textContent = '✓ 可用（' + (d.reply || '').slice(0,8) + '）';
+  }catch(e){
+    st.className = 'left status-err';
+    st.textContent = '✕ ' + e.message.slice(0, 60);
+  }
+}
+
+/* ---------------- 初始化 ---------------- */
+const S = { settings: {} };
+
+async function init(){
+  const d = await api('/api/init');
+  S.settings = d.settings;
+  state.projects = d.projects;
+  renderList();
+  $('#footInfo').textContent = '本地存储 · ' + d.projects.length + ' 个工程';
+  const last = localStorage.getItem('pf.current');
+  const target = d.projects.find(p => p.id === last) || d.projects[0];
+  if (target) await selectProject(target.id);
+  if (!d.settings.hasKey) setTimeout(()=>{
+    toast('还没配置 API Key，先去「设置」填一下', true);
+  }, 600);
+}
+
+/* ---------------- 事件 ---------------- */
+$('#btnNew').onclick = () => { $('#newName').value=''; $('#maskNew').classList.add('show'); $('#newName').focus(); };
+$('#btnCreate').onclick = async () => {
+  const name = $('#newName').value.trim();
+  if (!name) { toast('给工程起个名', true); return; }
+  try{
+    const d = await api('/api/projects/new', { name, content: '' });
+    state.projects.push(d.project);
+    $('#maskNew').classList.remove('show');
+    await selectProject(d.project.id);
+    $('#tabBg').click();
+    toast('工程已创建，先把背景写进去');
+  }catch(e){ toast(e.message, true); }
+};
+$('#newName').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnCreate').click(); });
+
+$('#tabConvert').onclick = () => {
+  $('#tabConvert').classList.add('on'); $('#tabBg').classList.remove('on');
+  $('#panelConvert').hidden = false; $('#panelBg').hidden = true;
+};
+$('#tabBg').onclick = () => {
+  $('#tabBg').classList.add('on'); $('#tabConvert').classList.remove('on');
+  $('#panelBg').hidden = false; $('#panelConvert').hidden = true;
+  $('#bgInput').focus();
+};
+
+$('#go').onclick = convert;
+$('#btnCopy').onclick = copyOut;
+$('#btnAgain').onclick = convert;
+$('#cmdInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); convert(); }
+});
+$('#bgInput').addEventListener('input', markDirty);
+$('#btnSaveBg').onclick = () => flushBg(false);
+
+$('#btnImport').onclick = () => $('#fileInput').click();
+$('#fileInput').onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const text = await f.text();
+  if (state.current && $('#bgInput').value.trim() &&
+      !confirm('用「' + f.name + '」覆盖当前背景？')) { e.target.value=''; return; }
+  $('#bgInput').value = text;
+  markDirty();
+  await flushBg(true);
+  toast('已导入 ' + f.name);
+  e.target.value = '';
+};
+
+$('#btnSettings').onclick = openSettings;
+$('#btnSaveSet').onclick = saveSettings;
+$('#btnTest').onclick = testConn;
+
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.mask').classList.remove('show'));
+document.querySelectorAll('.mask').forEach(m => m.onclick = e => { if (e.target === m) m.classList.remove('show'); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.querySelectorAll('.mask.show').forEach(m => m.classList.remove('show'));
+});
+window.addEventListener('beforeunload', e => {
+  if (state.dirty && state.current) { e.preventDefault(); e.returnValue = ''; }
+});
+
+init().catch(e => toast('启动失败：' + e.message, true));
+</script>
+</body>
+</html>

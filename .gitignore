@@ -1,0 +1,15 @@
+# 运行时数据（默认已移到 %LOCALAPPDATA%\PromptForge，这里仅防手滑）
+data/
+
+# 日志
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# 系统
+.DS_Store
+Thumbs.db
+desktop.ini
